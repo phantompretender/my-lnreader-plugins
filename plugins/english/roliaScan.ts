@@ -306,7 +306,7 @@ class RoliaScanPlugin implements Plugin.PluginBase {
         url,
       });
     }
-    const cleanUrl = url.split(/[?#]/)[0].replace(/\\/+$/, '');
+    const cleanUrl = url.split(/[?#]/)[0].replace(/\/+$/, '');
     const lastSegment = cleanUrl.split('/').pop() || '';
     const idMatch = lastSegment.match(/-(\d+)(?:[?#].*)?$/);
     if (!idMatch) {
