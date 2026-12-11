@@ -150,10 +150,7 @@ class RoliaScanPlugin implements Plugin.PluginBase {
     return novels;
   }
 
-  async popularNovels(
-    pageNo: number,
-    _options: Plugin.PopularNovelsOptions<undefined>,
-  ): Promise<Plugin.NovelItem[]> {
+  async popularNovels(pageNo: number): Promise<Plugin.NovelItem[]> {
     return this.loadCatalog(pageNo, '', 'popular_desc');
   }
 
@@ -309,7 +306,8 @@ class RoliaScanPlugin implements Plugin.PluginBase {
         url,
       });
     }
-    const lastSegment = url.split('/').pop() || '';
+    const cleanUrl = url.split(/[?#]/)[0].replace(/\\/+$/, '');
+    const lastSegment = cleanUrl.split('/').pop() || '';
     const idMatch = lastSegment.match(/-(\d+)(?:[?#].*)?$/);
     if (!idMatch) {
       throw createPluginError('Invalid response from source.', {
@@ -426,7 +424,8 @@ function md5(value: string): string {
   let result = '';
   for (const word of words) {
     for (let i = 0; i < 4; i++) {
-      result += ((word >>> (i * 8)) & 0xff).toString(16).padStart(2, '0');
+      const hex = ((word >>> (i * 8)) & 0xff).toString(16);
+      result += hex.length === 1 ? '0' + hex : hex;
     }
   }
   return result;
