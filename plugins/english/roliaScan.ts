@@ -70,8 +70,12 @@ class RoliaScanPlugin implements Plugin.PluginBase {
   }
 
   private isSiteUrl(url: string, pathPrefix: string): boolean {
-    return /^https:\/\/(?:www\.)?roliascan\.com(?::443)?\//i.test(url) &&
-      new RegExp('^https://(?:www\\.)?roliascan\\.com(?::443)?/' + pathPrefix).test(url);
+    return (
+      /^https:\/\/(?:www\.)?roliascan\.com(?::443)?\//i.test(url) &&
+      new RegExp(
+        '^https://(?:www\\.)?roliascan\\.com(?::443)?/' + pathPrefix,
+      ).test(url)
+    );
   }
 
   private async fetchText(url: string): Promise<string> {
@@ -88,7 +92,10 @@ class RoliaScanPlugin implements Plugin.PluginBase {
     return html;
   }
 
-  private async fetchJson<T>(url: string, body?: Record<string, unknown>): Promise<T> {
+  private async fetchJson<T>(
+    url: string,
+    body?: Record<string, unknown>,
+  ): Promise<T> {
     const response = await fetchApi(url, {
       method: body ? 'POST' : 'GET',
       headers: {
@@ -110,7 +117,11 @@ class RoliaScanPlugin implements Plugin.PluginBase {
     }
   }
 
-  private async loadCatalog(pageNo: number, searchTerm: string, sort: string): Promise<Plugin.NovelItem[]> {
+  private async loadCatalog(
+    pageNo: number,
+    searchTerm: string,
+    sort: string,
+  ): Promise<Plugin.NovelItem[]> {
     if (pageNo < 1) return [];
     const data = await this.fetchJson<CatalogEntry[]>(catalogUrl, {
       page: pageNo,
@@ -136,7 +147,8 @@ class RoliaScanPlugin implements Plugin.PluginBase {
         entry.type?.toLowerCase() !== 'novel' ||
         !entry.title?.trim() ||
         !entry.url
-      ) continue;
+      )
+        continue;
       const path = this.toSiteUrl(entry.url);
       if (!this.isSiteUrl(path, 'manga/')) continue;
       if (seen[path]) continue;
@@ -154,34 +166,43 @@ class RoliaScanPlugin implements Plugin.PluginBase {
     return this.loadCatalog(pageNo, '', 'popular_desc');
   }
 
-  async searchNovels(searchTerm: string, pageNo: number): Promise<Plugin.NovelItem[]> {
+  async searchNovels(
+    searchTerm: string,
+    pageNo: number,
+  ): Promise<Plugin.NovelItem[]> {
     return this.loadCatalog(pageNo, searchTerm.trim(), 'post_desc');
   }
 
   async parseNovel(novelPath: string): Promise<Plugin.SourceNovel> {
     const url = this.toSiteUrl(novelPath);
     if (!this.isSiteUrl(url, 'manga/')) {
-      throw createPluginError('Novel not found (404), it may have been removed from this source.', {
-        message: 'Invalid RoliaScan novel URL.',
-        url,
-      });
+      throw createPluginError(
+        'Novel not found (404), it may have been removed from this source.',
+        {
+          message: 'Invalid RoliaScan novel URL.',
+          url,
+        },
+      );
     }
 
     const html = await this.fetchText(url);
     const $ = parseHTML(html);
     const title = $('h1').first().text().trim();
     const metadata = this.getBookMetadata($);
-    const author = typeof metadata?.author === 'string'
-      ? metadata.author
-      : metadata?.author?.name;
+    const author =
+      typeof metadata?.author === 'string'
+        ? metadata.author
+        : metadata?.author?.name;
     const rawGenres = metadata?.genre;
     const genres = Array.isArray(rawGenres)
       ? rawGenres
       : typeof rawGenres === 'string'
         ? [rawGenres]
         : [];
-    const summary = $('#description-content-tab').text().trim() ||
-      metadata?.description?.trim() || '';
+    const summary =
+      $('#description-content-tab').text().trim() ||
+      metadata?.description?.trim() ||
+      '';
 
     const mangaId = $('body').attr('data-manga-id');
     if (!mangaId || !/^\d+$/.test(mangaId)) {
@@ -207,17 +228,22 @@ class RoliaScanPlugin implements Plugin.PluginBase {
     if (author) novel.author = author.trim();
     if (summary) novel.summary = summary;
     if (genres.length) novel.genres = genres.join(', ');
-    const statusText = (metadata as BookMetadata & { bookStatus?: string })?.bookStatus || '';
+    const statusText =
+      (metadata as BookMetadata & { bookStatus?: string })?.bookStatus || '';
     const pageText = $('body').text();
     const status = (statusText + ' ' + pageText).toLowerCase();
     if (/\bcompleted\b/.test(status)) novel.status = NovelStatus.Completed;
     else if (/\bongoing\b/.test(status)) novel.status = NovelStatus.Ongoing;
-    else if (/\bon[ -]?hiatus\b|\bhiatus\b/.test(status)) novel.status = NovelStatus.OnHiatus;
-    else if (/\bcancelled\b|\bcanceled\b/.test(status)) novel.status = NovelStatus.Cancelled;
+    else if (/\bon[ -]?hiatus\b|\bhiatus\b/.test(status))
+      novel.status = NovelStatus.OnHiatus;
+    else if (/\bcancelled\b|\bcanceled\b/.test(status))
+      novel.status = NovelStatus.Cancelled;
     return novel;
   }
 
-  private getBookMetadata($: ReturnType<typeof parseHTML>): BookMetadata | undefined {
+  private getBookMetadata(
+    $: ReturnType<typeof parseHTML>,
+  ): BookMetadata | undefined {
     const scripts = $('script[type="application/ld+json"]').toArray();
     for (const script of scripts) {
       const raw = $(script).html() || $(script).text();
@@ -247,11 +273,25 @@ class RoliaScanPlugin implements Plugin.PluginBase {
     while (hasMore && chapters.length < maxChapters) {
       const timestamp = Math.floor(Date.now() / 1000);
       const token = this.chapterToken(timestamp);
-      const url = baseUrl + '/auth/manga-chapters?manga_id=' + mangaId +
-        '&offset=' + offset + '&limit=' + chapterPageSize + '&order=ASC' +
-        '&_t=' + token + '&_ts=' + timestamp;
+      const url =
+        baseUrl +
+        '/auth/manga-chapters?manga_id=' +
+        mangaId +
+        '&offset=' +
+        offset +
+        '&limit=' +
+        chapterPageSize +
+        '&order=ASC' +
+        '&_t=' +
+        token +
+        '&_ts=' +
+        timestamp;
       const response = await this.fetchJson<ChapterListResponse>(url);
-      if (!response || response.success !== true || !Array.isArray(response.chapters)) {
+      if (
+        !response ||
+        response.success !== true ||
+        !Array.isArray(response.chapters)
+      ) {
         throw createPluginError('Invalid response from source.', {
           message: 'RoliaScan could not load the novel chapter list.',
           url,
@@ -259,17 +299,27 @@ class RoliaScanPlugin implements Plugin.PluginBase {
       }
 
       for (const entry of response.chapters) {
-        if (!entry || entry.chapter_type?.toLowerCase() !== 'text' || !entry.url) continue;
+        if (
+          !entry ||
+          entry.chapter_type?.toLowerCase() !== 'text' ||
+          !entry.url
+        )
+          continue;
         const chapterUrl = this.toSiteUrl(entry.url);
         if (!this.isSiteUrl(chapterUrl, 'read/')) continue;
         const chapterNumber = Number(entry.chapter);
         const fallbackNumber = chapters.length + 1;
-        const number = Number.isFinite(chapterNumber) && chapterNumber > 0
-          ? chapterNumber
-          : fallbackNumber;
+        const number =
+          Number.isFinite(chapterNumber) && chapterNumber > 0
+            ? chapterNumber
+            : fallbackNumber;
         const chapterTitle = (entry.title || '').trim();
-        const label = 'Chapter ' + (entry.chapter || number) +
-          (chapterTitle && chapterTitle.toLowerCase() !== 'n/a' ? ': ' + chapterTitle : '');
+        const label =
+          'Chapter ' +
+          (entry.chapter || number) +
+          (chapterTitle && chapterTitle.toLowerCase() !== 'n/a'
+            ? ': ' + chapterTitle
+            : '');
         chapters.push({
           name: label,
           path: chapterUrl,
@@ -301,10 +351,13 @@ class RoliaScanPlugin implements Plugin.PluginBase {
   async parseChapter(chapterPath: string): Promise<string> {
     const url = this.toSiteUrl(chapterPath);
     if (!this.isSiteUrl(url, 'read/')) {
-      throw createPluginError('Chapter not found (404), it may have been removed from this source.', {
-        message: 'Invalid RoliaScan chapter URL.',
-        url,
-      });
+      throw createPluginError(
+        'Chapter not found (404), it may have been removed from this source.',
+        {
+          message: 'Invalid RoliaScan chapter URL.',
+          url,
+        },
+      );
     }
     const cleanUrl = url.split(/[?#]/)[0].replace(/\/+$/, '');
     const lastSegment = cleanUrl.split('/').pop() || '';
@@ -328,11 +381,20 @@ class RoliaScanPlugin implements Plugin.PluginBase {
       });
     }
 
-    const $ = parseHTML('<div id="rolia-chapter-content">' + response.content + '</div>');
+    const $ = parseHTML(
+      '<div id="rolia-chapter-content">' + response.content + '</div>',
+    );
     const content = $('#rolia-chapter-content');
-    content.find('script, style, noscript, iframe, nav, header, footer, aside, form').remove();
+    content
+      .find('script, style, noscript, iframe, nav, header, footer, aside, form')
+      .remove();
     const chapterText = content.html() || '';
-    if (!content.find('p').toArray().some(paragraph => $(paragraph).text().trim())) {
+    if (
+      !content
+        .find('p')
+        .toArray()
+        .some(paragraph => $(paragraph).text().trim())
+    ) {
       throw createPluginError('No readable content was found.', {
         message: 'RoliaScan returned an empty novel chapter.',
         url: endpoint,
@@ -343,8 +405,9 @@ class RoliaScanPlugin implements Plugin.PluginBase {
 
   private chapterToken(timestamp: number): string {
     const date = new Date(timestamp * 1000);
-    const pad = (value: number) => value < 10 ? '0' + value : String(value);
-    const hour = date.getUTCFullYear() +
+    const pad = (value: number) => (value < 10 ? '0' + value : String(value));
+    const hour =
+      date.getUTCFullYear() +
       pad(date.getUTCMonth() + 1) +
       pad(date.getUTCDate()) +
       pad(date.getUTCHours());
@@ -363,16 +426,18 @@ function md5(value: string): string {
   const bitLength = bytes.length * 8;
   bytes.push(0x80);
   while (bytes.length % 64 !== 56) bytes.push(0);
-  for (let i = 0; i < 8; i++) bytes.push(i < 4 ? (bitLength >>> (i * 8)) & 0xff : 0);
+  for (let i = 0; i < 8; i++)
+    bytes.push(i < 4 ? (bitLength >>> (i * 8)) & 0xff : 0);
 
   const shifts = [
-    7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
-    5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
-    4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
-    6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
+    7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5,
+    9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11,
+    16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10,
+    15, 21,
   ];
   const constants: number[] = [];
-  for (let i = 0; i < 64; i++) constants.push(Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0);
+  for (let i = 0; i < 64; i++)
+    constants.push(Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0);
 
   let a0 = 0x67452301;
   let b0 = 0xefcdab89 | 0;
@@ -383,8 +448,12 @@ function md5(value: string): string {
     const words: number[] = [];
     for (let i = 0; i < 16; i++) {
       const index = offset + i * 4;
-      words[i] = (bytes[index] | (bytes[index + 1] << 8) |
-        (bytes[index + 2] << 16) | (bytes[index + 3] << 24)) | 0;
+      words[i] =
+        bytes[index] |
+        (bytes[index + 1] << 8) |
+        (bytes[index + 2] << 16) |
+        (bytes[index + 3] << 24) |
+        0;
     }
     let a = a0;
     let b = b0;
